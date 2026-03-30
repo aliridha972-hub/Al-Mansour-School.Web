@@ -1,0 +1,186 @@
+html
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>منصة المدرسة</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="script.js"></script>
+  <style>
+    body { font-family: Tahoma, sans-serif; direction: rtl; background: #f9f9f9; margin: 20px; }
+    h1 { color: #2c3e50; }
+    section { background: #fff; padding: 15px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 0 5px #ccc; }
+    button { padding: 8px 12px; margin: 5px; background: #3498db; color: #fff; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #2980b9; }
+    textarea, input { width: 100%; margin: 5px 0; padding: 8px; }
+    img { max-width: 100%; margin: 10px 0; border-radius: 6px; }
+    .notification { background: #ffeaa7; padding: 10px; margin: 5px 0; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <h1>منصة المدرسة</h1>
+
+  <section id="login">
+    <input type="text" id="code" placeholder="ادخل الرمز">
+    <button onclick="login()">دخول</button>
+  </section>
+
+  <section id="welcome" style="display:none;">
+    <h2 id="welcomeMessage"></h2>
+    <button onclick="toggleNotifications()">كتم/تفعيل الإشعارات</button>
+  </section>
+
+  <section id="poll" style="display:none;">
+    <h2 id="pollQuestion">هل تحبين مادة الرياضيات؟</h2>
+    <button onclick="vote('yes')">نعم</button>
+    <button onclick="vote('no')">لا</button>
+    <p id="pollResult"></p>
+    <div id="pollEdit" style="display:none;">
+      <input type="text" id="newQuestion" placeholder="اكتبي سؤال جديد">
+      <button onclick="updatePoll()">تحديث الاستطلاع</button>
+    </div>
+  </section>
+
+  <section id="schedule" style="display:none;">
+    <h2>الجدول الأسبوعي</h2>
+    <img id="scheduleImage" src="" style="display:none;">
+    <div id="scheduleUpload" style="display:none;">
+      <input type="file" id="uploadInput" accept="image/*">
+      <button onclick="uploadSchedule()">رفع الجدول</button>
+    </div>
+  </section>
+
+  <section id="forum" style="display:none;">
+    <h2>منتدى المدرسة</h2>
+    <textarea id="comment" placeholder="اكتبي تعليقك هنا"></textarea>
+    <button onclick="postComment()">إرسال</button>
+    <div id="comments"></div>
+  </section>
+
+  <section id="announcements" style="display:none;">
+    <h2>إعلانات المدرسة</h2>
+    <div id="announcementList"></div>
+    <div id="announcementEdit" style="display:none;">
+      <textarea id="newAnnouncement" placeholder="اكتبي الإعلان هنا"></textarea>
+      <button onclick="addAnnouncement()">إضافة إعلان</button>
+    </div>
+  </section>
+
+  <section id="files" style="display:none;">
+    <h2>ملفات المدرسة</h2>
+    <div id="fileList"></div>
+    <div id="fileUpload" style="display:none;">
+      <input type="file" id="pdfInput" accept="application/pdf">
+      <button onclick="uploadPDF()">رفع ملف PDF</button>
+    </div>
+  </section>
+
+  <section id="grades" style="display:none;">
+    <h2>الدرجات</h2>
+    <div id="gradesContainer"></div>
+    <div id="gradesUpload" style="display:none;">
+      <input type="file" id="gradesInput" accept="image/*">
+      <input type="text" id="gradesClass" placeholder="اكتبي اسم الشعبة">
+      <button onclick="uploadGrades()">رفع صورة الدرجات</button>
+    </div>
+  </section>
+
+  <section id="evaluation" style="display:none;">
+    <h2>تقييم الطالبات</h2>
+    <input type="text" id="studentName" placeholder="اسم الطالبة">
+    <input type="text" id="studentEval" placeholder="التقييم">
+    <button onclick="submitEvaluation()">إضافة تقييم</button>
+    <div id="evaluationList"></div>
+  </section>
+
+  <section id="ownerPanel" style="display:none;">
+    <h2>لوحة تحكم المالكة</h2>
+    <button onclick="viewLogs()">عرض سجل النشاطات</button>
+    <button onclick="downloadLogs()">تنزيل سجل النشاطات كملف PDF</button>
+    <div id="activityLog"></div>
+  </section>
+</body>
+</html>
+
+
+---
+
+
+`javascript
+let currentUser = "";
+let votes = { yes: 0, no: 0 };
+let activityLog = [];
+let gradesImages = {};
+let announcements = [];
+let studentEvaluations = {};
+let notificationsMuted = false;function addLog(action) {
+  const time = new Date().toLocaleString();
+  activityLog.push(time + " - " + action);
+}
+
+function login() {
+  const code = document.getElementById("code").value;
+  let message = "";
+
+  if (code === "OWNER-MANSOUR") {
+    message = "مرحباً بمالكة المنصة!";
+    currentUser = "owner";
+    showSections();
+    document.getElementById("ownerPanel").style.display = "block";
+    document.getElementById("pollEdit").style.display = "block";
+    document.getElementById("scheduleUpload").style.display = "block";
+    document.getElementById("announcementEdit").style.display = "block";
+    document.getElementById("fileUpload").style.display = "block";
+    document.getElementById("gradesUpload").style.display = "block";
+    document.getElementById("evaluation").style.display = "block";
+    addLog("المالكة دخلت إلى المنصة");
+  }
+  else if (code === "TEACHER-123") {
+    message = "مرحباً بالمعلمة!";
+    currentUser = "teacher";
+    showSections();
+    document.getElementById("pollEdit").style.display = "block";
+    document.getElementById("scheduleUpload").style.display = "block";
+    document.getElementById("announcementEdit").style.display = "block";
+    document.getElementById("fileUpload").style.display = "block";
+    document.getElementById("gradesUpload").style.display = "block";
+    document.getElementById("evaluation").style.display = "block";
+    addLog("المعلمة دخلت إلى المنصة");
+  }
+  else {
+    message = "مرحباً بالطالبات!";
+    currentUser = "student";
+    showSections();
+    addLog("طالبة دخلت إلى المنصة");
+  }
+
+  document.getElementById("welcomeMessage").textContent = message;
+  document.getElementById("welcome").style.display = "block";
+}
+
+function showSections() {
+  document.getElementById("poll").style.display = "block";
+  document.getElementById("schedule").style.display = "block";
+  document.getElementById("forum").style.display = "block";
+  document.getElementById("announcements").style.display = "block";
+  document.getElementById("files").style.display = "block";
+  document.getElementById("grades").style.display = "block";
+}
+
+function showNotification(section, message) {
+  if (notificationsMuted) return;
+  const div = document.createElement("div");
+  div.className = "notification";
+  div.textContent = "🔔 [" + section + "] " + message;
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 10000);
+}
+
+function toggleNotifications() {
+  notificationsMuted = !notificationsMuted;
+  alert(notificationsMuted ? "تم كتم الإشعارات" : "تم تفعيل الإشعارات");
+}
+
+// باقي الدوال: vote, updatePoll, uploadSchedule, postComment, addAnnouncement, renderAnnouncements, uploadPDF, uploadGrades, renderGrades, submitEvaluation, renderEvaluations, viewLogs, downloadLogs
+// (نفس النسخة السابقة مع إشعارات وتنزيل PDF)
+`
